@@ -1,0 +1,116 @@
+# Hydrology Data Pipeline (ETL → SQLite)
+
+## Overview
+
+This project implements a simple ETL data pipeline that retrieves hydrology data from the UK Environment Agency Hydrology API and loads it into a file-based SQLite database using a star schema.
+
+The pipeline:
+
+- Connects to the Environment Agency Hydrology API
+- Retrieves the 10 most recent readings for:
+  - Dissolved Oxygen (mg/L)
+  - Conductivity (µS/cm)
+- From station: HIPPER_PARK ROAD BRIDGE_E_202312
+  - Station ID: E64999A
+- Loads the results into a SQLite database (hydrology.db)
+
+Tested with Python 3.10+
+
+---
+
+## Data Source
+
+Environment Agency Hydrology API
+
+Base URL:
+https://environment.data.gov.uk/hydrology
+
+Station metadata:
+https://environment.data.gov.uk/hydrology/id/stations/E64999A
+
+Measure IDs used:
+
+- E64999A-do-i-subdaily-mgL (Dissolved Oxygen, mg/L)
+- E64999A-cond-i-subdaily-uS (Conductivity, µS/cm)
+
+---
+
+## Architecture
+
+This project follows a simple ETL structure:
+
+### Extract
+- Uses `requests` to call the API
+- Determines the latest available reading
+- Retrieves a recent window of data
+- Selects the 10 most recent readings for each parameter
+
+### Transform
+- Flattens API JSON structure
+- Prepares rows for relational storage
+
+### Load
+- Creates SQLite schema (if not exists)
+- Inserts station metadata
+- Inserts measurement records
+- Uses a unique index to prevent duplicate records
+
+---
+
+## Database Design (Star Schema)
+
+### Dimension Table: stations
+
+- station_id (TEXT, Primary Key)
+- station_name (TEXT)
+- river_name (TEXT)
+- latitude (REAL)
+- longitude (REAL)
+
+### Fact Table: measurements
+
+- measurement_id (INTEGER, Primary Key, Auto Increment)
+- station_id (TEXT, Foreign Key → stations.station_id)
+- parameter (TEXT)
+- unit (TEXT)
+- datetime (TEXT)
+- value (REAL)
+- quality (TEXT)
+- measure_id (TEXT)
+
+A unique index ensures the pipeline can be safely re-run without duplicating records.
+
+---
+
+## Setup
+
+Install dependencies:
+python -m pip install -r requirements.txt
+
+
+---
+
+## Run the Pipeline
+
+python main.py
+
+
+This will:
+
+- Fetch the latest 10 readings for each parameter
+- Create hydrology.db
+- Create tables if they do not exist
+- Insert records without duplicating existing data
+
+---
+
+## Project Structure
+
+hydrology_pipeline/
+│
+├── extract.py
+├── main.py
+├── requirements.txt
+├── README.md
+└── .gitignore
+
